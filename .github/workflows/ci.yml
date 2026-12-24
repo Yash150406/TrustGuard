@@ -22,6 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
+      - run: pnpm --filter checker exec playwright install --with-deps chromium
       - run: pnpm test
       - name: Build web
         run: pnpm --filter web build

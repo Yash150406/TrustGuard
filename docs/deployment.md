@@ -6,7 +6,7 @@ TrustGuard runs on free tiers only. This page covers how each piece is deployed.
 |---|---|---|
 | Web app and API (`apps/web`) | Vercel, Hobby plan | Git push |
 | Database | Supabase, free plan | Migrations run by hand |
-| Analysis worker (`apps/worker`) | Oracle Cloud Always Free VM | Added in phase 2 |
+| Worker, checker and proxy | Oracle Cloud Always Free VM | Docker Compose, not deployed yet |
 
 ## Web app on Vercel
 
@@ -38,6 +38,16 @@ Production needs its own GitHub OAuth app, because a GitHub OAuth app takes a si
 - Callback: `https://<production domain>/api/auth/callback/github`
 
 The Google client is shared with local development. Add the production domain as an authorized origin and `https://<production domain>/api/auth/callback/google` as a redirect URI.
+
+## Worker, checker and proxy
+
+On the VM, with Docker 28 or newer and a copy of the repo, put `DATABASE_URL=...` in `.env` next to `compose.yaml` and run:
+
+```bash
+docker compose up -d --build
+```
+
+The first start creates the queue tables in a separate `pgboss` schema, which Supabase's REST API doesn't expose. Until then, starting a scan answers "Scanning isn't set up yet". No ports need opening on the VM. The images have only been built and run on x86 so far, not on the ARM VM.
 
 ## Database migrations
 

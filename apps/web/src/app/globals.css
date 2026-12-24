@@ -54,11 +54,18 @@
   color-scheme: light;
 }
 
-/* Set on a page wrapper to tint the glow by verdict. */
-[data-risk="SUSPICIOUS"] {
+/* Set on a page to tint the glow by verdict. The glow itself is drawn by the layout around it.
+   NONE is a scan without a verdict, which must not look green. */
+[data-risk="NONE"],
+.risk-glow:has([data-risk="NONE"]) {
+  --glow: var(--muted);
+}
+[data-risk="SUSPICIOUS"],
+.risk-glow:has([data-risk="SUSPICIOUS"]) {
   --glow: var(--warn);
 }
-[data-risk="HIGH_RISK"] {
+[data-risk="HIGH_RISK"],
+.risk-glow:has([data-risk="HIGH_RISK"]) {
   --glow: var(--high);
 }
 
@@ -124,6 +131,28 @@ body {
       color-mix(in srgb, var(--glow) var(--glow-strength), transparent),
       transparent
     );
+  }
+}
+
+/* The score ring filling, and the scan line shown while a page is being opened. */
+.gauge-fill {
+  animation: gauge-fill 900ms var(--ease-spring);
+}
+@keyframes gauge-fill {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+.sweep {
+  position: absolute;
+  inset: 0;
+  border-bottom: 1px solid var(--muted);
+  background: linear-gradient(transparent 70%, var(--hair));
+  animation: sweep 2.4s var(--ease-spring) infinite alternate;
+}
+@keyframes sweep {
+  from {
+    transform: translateY(-100%);
   }
 }
 

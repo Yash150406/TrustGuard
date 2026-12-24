@@ -1,0 +1,14 @@
+{
+  "name": "proxy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/proxy.ts"
+  },
+  "scripts": {
+    "start": "node src/server.ts",
+    "typecheck": "tsc -p .",
+    "test": "vitest run"
+  }
+}

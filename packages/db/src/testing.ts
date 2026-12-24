@@ -2,7 +2,9 @@ import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
 import { migrate } from "drizzle-orm/pglite/migrator";
+import { fromPglite } from "pg-boss";
 import type { DB } from "./client";
+import { startQueue } from "./queue";
 import * as schema from "./schema";
 import { users } from "./schema";
 
@@ -30,4 +32,10 @@ export async function makeUser(db: DB, name = "Test User") {
     .values({ name, email: `${crypto.randomUUID()}@test.local` })
     .returning();
   return u!;
+}
+
+// Creates the scan queue in a test database, as the worker does on its first start.
+export async function testQueue(db: DB) {
+  const pg = (db as unknown as { $client: PGlite }).$client;
+  return startQueue({ db: fromPglite(pg), backend: "pglite", supervise: false, schedule: false });
 }
