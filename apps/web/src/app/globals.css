@@ -1,171 +1,212 @@
 @import "tailwindcss";
 
 /*
-  Signal room. Dark first: machined panels (shell + core) on near-black, light
-  hairlines, and one glow tinted by the current risk level. Light theme is the
-  same system on cool grey with frosted white panels. See docs/design.md.
+  X-ray. Colours come from baggage scanners: orange for paper, steel blue for metal,
+  red for a flagged item. Flat surfaces, square corners, no shadows except under the
+  picture of a page. See docs/design.md.
 */
 
 :root {
-  --bg: #07090d;
-  --shell: rgb(255 255 255 / 0.04);
-  --core: #0d1117;
-  --hair: rgb(255 255 255 / 0.09);
-  --fg: #e9eef4;
-  --muted: #8a95a3;
-  --safe: #58d39a;
-  --warn: #f3b455;
-  --high: #ff6b5b;
-  --glow: var(--safe);
-  --glow-strength: 30%;
-  --core-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
-  color-scheme: dark;
-}
-
-@media (prefers-color-scheme: light) {
-  :root:not([data-theme="dark"]) {
-    --bg: #edf0f4;
-    --shell: rgb(16 24 40 / 0.035);
-    --core: #ffffff;
-    --hair: rgb(16 24 40 / 0.09);
-    --fg: #0f1622;
-    --muted: #5b6676;
-    --safe: #1e9460;
-    --warn: #b5730c;
-    --high: #d23a2c;
-    --glow-strength: 16%;
-    --core-shadow: 0 1px 2px rgb(16 24 40 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.8);
-    color-scheme: light;
-  }
-}
-
-:root[data-theme="light"] {
-  --bg: #edf0f4;
-  --shell: rgb(16 24 40 / 0.035);
-  --core: #ffffff;
-  --hair: rgb(16 24 40 / 0.09);
-  --fg: #0f1622;
-  --muted: #5b6676;
-  --safe: #1e9460;
-  --warn: #b5730c;
-  --high: #d23a2c;
-  --glow-strength: 16%;
-  --core-shadow: 0 1px 2px rgb(16 24 40 / 0.05), inset 0 1px 0 rgb(255 255 255 / 0.8);
-  color-scheme: light;
-}
-
-/* Set on a page to tint the glow by verdict. The glow itself is drawn by the layout around it.
-   NONE is a scan without a verdict, which must not look green. */
-[data-risk="NONE"],
-.risk-glow:has([data-risk="NONE"]) {
-  --glow: var(--muted);
-}
-[data-risk="SUSPICIOUS"],
-.risk-glow:has([data-risk="SUSPICIOUS"]) {
-  --glow: var(--warn);
-}
-[data-risk="HIGH_RISK"],
-.risk-glow:has([data-risk="HIGH_RISK"]) {
-  --glow: var(--high);
+  color-scheme: light dark;
+  --bg: light-dark(#fff, #08141c);
+  --fg: light-dark(#0d2331, #eaf2f6);
+  --muted: light-dark(#4a5f6c, #a3b7c3);
+  --hair: light-dark(#cfd8dd, #28404f);
+  --steel: light-dark(#0f3a52, #0d2b3d);
+  --on-steel: #eef6fa;
+  --on-steel-muted: #b3cddb;
+  --paper: light-dark(#ffc580, #38220d);
+  --on-paper: light-dark(#0d2331, #ffe3c2);
+  --on-paper-muted: light-dark(#4b3a22, #dcbd97);
+  --paper-hair: light-dark(#d9964a, #6b4620);
+  --high: light-dark(#c01c13, #ff8a75);
+  --warn: light-dark(#a34e06, #ffa347);
+  --button: light-dark(#0f3a52, #ffa347);
+  --on-button: light-dark(#fff, #14202a);
+  --focus: light-dark(#0b6ea8, #7cc8ee);
+  --gutter: max(20px, (100vw - 1240px) / 2);
 }
 
 @theme inline {
   --color-bg: var(--bg);
-  --color-shell: var(--shell);
-  --color-core: var(--core);
-  --color-hair: var(--hair);
   --color-fg: var(--fg);
   --color-muted: var(--muted);
-  --color-safe: var(--safe);
-  --color-warn: var(--warn);
+  --color-hair: var(--hair);
+  --color-steel: var(--steel);
+  --color-on-steel: var(--on-steel);
+  --color-on-steel-muted: var(--on-steel-muted);
+  --color-on-paper-muted: var(--on-paper-muted);
+  --color-paper-hair: var(--paper-hair);
   --color-high: var(--high);
+  --color-warn: var(--warn);
+  --color-button: var(--button);
+  --color-on-button: var(--on-button);
 
-  --font-display: var(--font-sora), ui-sans-serif, system-ui, sans-serif;
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-jetbrains), ui-monospace, Consolas, monospace;
-
-  --radius-shell: 1.625rem;
-  --radius-core: 1.25rem;
-  --radius-chip: 0.875rem;
-
-  --ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+  --font-sans: var(--font-archivo), "Helvetica Neue", Arial, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, Menlo, Consolas, monospace;
+  --text-sm: 0.9375rem;
+  --breakpoint-md: 53.75rem;
 }
 
-body {
+@layer base {
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font:
+      1.0625rem/1.5 var(--font-archivo),
+      "Helvetica Neue",
+      Arial,
+      sans-serif;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    font-weight: 700;
+    font-stretch: 112%;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+}
+
+/* Lines content up with the page's 1240px column while backgrounds run edge to edge. */
+@utility gutter {
+  padding-inline: var(--gutter);
+}
+@utility heading {
+  font-size: clamp(1.9rem, 3vw, 2.5rem);
+  letter-spacing: -0.02em;
+}
+/* Joined characters would hide what an address really says. */
+@utility address {
+  font-family: var(--font-mono);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+@utility btn {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border: 2px solid var(--button);
+  padding-inline: 18px;
+  font-weight: 700;
+  &:disabled,
+  &[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+@utility btn-solid {
+  background: var(--button);
+  color: var(--on-button);
+  &:hover {
+    background: color-mix(in srgb, var(--button) 86%, var(--fg));
+  }
+}
+@utility field {
+  min-height: 44px;
+  border: 2px solid var(--button);
   background: var(--bg);
+  padding-inline: 14px;
   color: var(--fg);
-  font-family: var(--font-sans);
-  -webkit-font-smoothing: antialiased;
+  &::placeholder {
+    color: var(--muted);
+    opacity: 1;
+  }
+}
+@utility text-link {
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+@utility on-paper {
+  background: var(--paper);
+  color: var(--on-paper);
+  --high: light-dark(#a8130b, #ff9c89);
+}
+/* The red box a scanner operator draws around something. */
+@utility flagged {
+  margin-inline: 0.14em;
+  padding: 0.06em 0.16em;
+  background: none;
+  color: inherit;
+  font-weight: 700;
+  white-space: nowrap;
+  outline: 2.5px solid var(--high);
 }
 
-/* The two-layer panel: a faint outer tray holding the solid inner surface. */
-@utility panel-shell {
-  background: var(--shell);
-  border: 1px solid var(--hair);
-  border-radius: var(--radius-shell);
-  padding: 6px;
-}
-@utility panel-core {
-  background: var(--core);
-  border-radius: var(--radius-core);
-  box-shadow: var(--core-shadow);
-  padding: 20px;
-  height: 100%;
-}
-
-/* One glow per page, fixed so it never repaints while scrolling. */
-@utility risk-glow {
-  position: relative;
+/* The envelope on the start screen */
+.xray {
+  overflow: visible;
   isolation: isolate;
-  &::before {
-    content: "";
-    position: fixed;
-    z-index: -1;
-    width: 760px;
-    height: 760px;
-    left: -220px;
-    top: -380px;
-    pointer-events: none;
-    background: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--glow) var(--glow-strength), transparent),
-      transparent
-    );
+  & .o {
+    fill: light-dark(#ff9d3a, #b35c10);
+  }
+  & .m {
+    stroke: light-dark(#17618a, #3f9ac6);
+  }
+  & .barb {
+    fill: light-dark(#17618a, #3f9ac6);
+  }
+  & .core {
+    stroke: light-dark(#5fa6c6, #a9dcf2);
+  }
+  & .o,
+  & .m {
+    mix-blend-mode: multiply;
+  }
+  & .edge {
+    fill: none;
+    stroke: light-dark(#d9700c, #e78a35);
+  }
+  & .mark {
+    fill: none;
+    stroke: var(--high);
+  }
+  & .tab {
+    fill: var(--high);
+  }
+  & text {
+    fill: light-dark(#fff, #14202a);
+    font:
+      700 25px var(--font-archivo),
+      sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    & .o,
+    & .m {
+      mix-blend-mode: screen;
+    }
   }
 }
 
-/* The score ring filling, and the scan line shown while a page is being opened. */
-.gauge-fill {
-  animation: gauge-fill 900ms var(--ease-spring);
-}
-@keyframes gauge-fill {
-  from {
-    stroke-dasharray: 0 100;
-  }
-}
-.sweep {
+/* The beam that crosses the picture frame while a page is being opened */
+.beam {
   position: absolute;
-  inset: 0;
-  border-bottom: 1px solid var(--muted);
-  background: linear-gradient(transparent 70%, var(--hair));
-  animation: sweep 2.4s var(--ease-spring) infinite alternate;
+  inset: 0 auto 0 -30%;
+  width: 30%;
+  border-right: 3px solid #ff9d3a;
+  background: linear-gradient(90deg, transparent, #ff9d3a4d);
+  animation: beam 2.4s linear infinite;
 }
-@keyframes sweep {
-  from {
-    transform: translateY(-100%);
+@keyframes beam {
+  to {
+    transform: translateX(434%);
   }
 }
-
-:focus-visible {
-  outline: 2px solid var(--fg);
-  outline-offset: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition-duration: 0.01ms !important;
-    animation-duration: 0.01ms !important;
+  .beam {
+    left: 0;
+    animation: none;
   }
 }

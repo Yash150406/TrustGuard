@@ -84,3 +84,9 @@ One entry per non-obvious decision, written when it is made.
 
 **Decided:** screenshots are kept with the page result (about 0.1 MB each) and deleted after 30 days, instead of using Supabase Storage.
 **Why:** no extra key or service to set up while scanning is new. Move them before the 500 MB free database fills up; the limit is noted in `packages/db/src/scans.ts`.
+
+## 2026-12-24: X-ray replaces Signal room
+
+**Decided:** the app and website use the X-ray design from the standalone link checker (orange, steel blue, flat areas, Archivo). PDF reports keep "Analyst report".
+**Why:** owner's pick after seeing both. It explains the product by itself, and it makes the page's picture the main thing on a report.
+**What changes:** there is no green for low risk, the sign-in page is now the start screen, and `/example` shows a sample report without signing in.

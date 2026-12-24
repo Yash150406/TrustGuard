@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { acceptInvite, InviteError } from "@trustguard/db";
 import { auth } from "@/auth";
+import { PlainHeader } from "@/components/brand";
 import { db } from "@/db";
 import { inviteErrorMessage } from "@/lib/invite-errors";
 import { orgCookieOptions } from "@/lib/cookies";
@@ -32,30 +33,24 @@ export default async function Invite({ params, searchParams }: PageProps<"/invit
 
   const shown = inviteErrorMessage(typeof error === "string" ? error : undefined);
   return (
-    <main className="risk-glow grid min-h-dvh place-items-center px-4">
-      <div className="panel-shell w-full max-w-sm">
-        <div className="panel-core grid gap-4 p-7">
-          <h1 className="font-display text-2xl font-light">Join an org on TrustGuard</h1>
-          {shown ? (
-            <p role="alert" className="text-sm text-high">
-              {shown}
+    <>
+      <PlainHeader />
+      <main className="gutter grid justify-items-start gap-5 py-16">
+        <h1 className="heading">Join an org on TrustGuard</h1>
+        {shown ? (
+          <p role="alert" className="font-semibold text-high">
+            {shown}
+          </p>
+        ) : (
+          <form action={join} className="grid justify-items-start gap-6">
+            <p className="max-w-[52ch] text-muted">
+              You were invited to join an org. You can switch back to your own org at any time from
+              the menu at the top.
             </p>
-          ) : (
-            <form action={join} className="grid gap-4">
-              <p className="text-sm text-muted">
-                You were invited to join an org. You can switch back to your own org at any time
-                from the menu at the top.
-              </p>
-              <button
-                type="submit"
-                className="rounded-full bg-fg px-5 py-3 text-sm font-semibold text-bg transition-transform duration-300 ease-spring active:scale-[0.98]"
-              >
-                Join
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
-    </main>
+            <button className="btn btn-solid min-w-32">Join</button>
+          </form>
+        )}
+      </main>
+    </>
   );
 }

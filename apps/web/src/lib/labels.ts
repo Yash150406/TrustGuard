@@ -6,8 +6,9 @@ export const LEVEL_LABELS: Record<RiskLevel, string> = {
   SUSPICIOUS: "Suspicious",
   HIGH_RISK: "High risk",
 };
+// Colour marks what was flagged. Low risk stays plain, because nothing here proves a link safe.
 export const LEVEL_TEXT: Record<RiskLevel, string> = {
-  SAFE: "text-safe",
+  SAFE: "",
   SUSPICIOUS: "text-warn",
   HIGH_RISK: "text-high",
 };

@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { can, idSchema } from "@trustguard/core";
+import { LiveReport } from "@/components/live-report";
 import { db } from "@/db";
 import { getReport } from "@/lib/investigations";
 import { requireMember } from "@/lib/session";
-import { LiveReport } from "./live-report";
 
 export const metadata: Metadata = { title: "Investigation · TrustGuard" };
 

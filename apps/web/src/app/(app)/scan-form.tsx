@@ -1,16 +1,16 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useActionState } from "react";
 import { startScan } from "./actions";
 
-const button =
-  "flex shrink-0 items-center justify-center gap-3 rounded-full bg-fg font-semibold text-bg transition-transform duration-300 ease-spring active:scale-[0.98] disabled:opacity-50";
-
-export function ScanForm() {
+export function ScanForm({ compact = false }: { compact?: boolean }) {
   const [state, action, pending] = useActionState(startScan, {});
+  const height = compact ? "min-h-[50px]" : "min-h-[58px]";
   return (
-    <form action={action} className="grid gap-3">
-      <div className="flex flex-col gap-2 rounded-[1.75rem] border border-hair p-1.5 transition-colors duration-300 ease-spring focus-within:border-muted sm:flex-row sm:rounded-full">
+    // The button isn't `disabled` while a check starts, because that would drop keyboard focus.
+    <form action={action} onSubmit={(e) => pending && e.preventDefault()}>
+      <div className="flex max-sm:flex-col">
         <label htmlFor="target" className="sr-only">
           Link to check
         </label>
@@ -26,50 +26,48 @@ export function ScanForm() {
           spellCheck={false}
           placeholder="Paste a link"
           aria-invalid={state.error ? true : undefined}
-          aria-describedby="target-error target-hint"
-          className="min-w-0 flex-1 bg-transparent px-5 py-3 font-mono text-[15px] text-fg outline-none placeholder:font-sans placeholder:text-muted"
+          aria-describedby={compact ? "target-error" : "target-error target-hint"}
+          className={`field address min-w-0 flex-1 max-sm:flex-none max-sm:border-b-0 ${height}`}
         />
-        <button type="submit" disabled={pending} className={`${button} py-1.5 pr-1.5 pl-5`}>
-          {pending ? "Starting" : "Investigate"}
-          <span className="grid size-9 place-items-center rounded-full bg-bg/10" aria-hidden="true">
-            <svg
-              viewBox="0 0 16 16"
-              className="size-4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            >
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </span>
+        <button
+          aria-disabled={pending}
+          className={`btn btn-solid min-w-[9.5em] shrink-0 ${height}`}
+        >
+          {pending ? "Checking…" : "Check link"}
         </button>
       </div>
-      <p id="target-error" role="alert" className="px-5 text-sm text-high empty:hidden">
+      <p id="target-error" role="alert" className="mt-3 font-semibold text-high empty:hidden">
         {state.error}
       </p>
-      <p id="target-hint" className="px-5 text-sm text-muted">
-        Skip one-time links, such as sign-in emails. Checking one can use it up.
-      </p>
+      {!compact && (
+        <p id="target-hint" className="mt-3.5 text-sm text-muted">
+          Skip one-time links, such as sign-in emails. Checking one can use it up.
+        </p>
+      )}
     </form>
+  );
+}
+
+// On a report the link box moves into the header, so the next link is one paste away.
+export function HeaderScan() {
+  if (!usePathname().startsWith("/investigations/")) return null;
+  return (
+    <div className="order-2 mt-2 basis-full max-sm:col-span-2 lg:order-none lg:mt-0 lg:flex-1 lg:basis-0">
+      <ScanForm compact />
+    </div>
   );
 }
 
 export function ScanAgain({ target }: { target: string }) {
   const [state, action, pending] = useActionState(startScan, {});
   return (
-    <form action={action} className="grid justify-items-start gap-2">
+    <form action={action} onSubmit={(e) => pending && e.preventDefault()}>
       <input type="hidden" name="target" value={target} />
-      <button
-        type="submit"
-        disabled={pending}
-        className="rounded-full border border-hair px-4 py-2 text-sm font-semibold text-fg transition-transform duration-300 ease-spring active:scale-[0.97] disabled:opacity-40"
-      >
-        Scan again
+      <button aria-disabled={pending} className="btn">
+        Check it again
       </button>
       {state.error && (
-        <p role="alert" className="text-sm text-high">
+        <p role="alert" className="mt-3 font-semibold text-high">
           {state.error}
         </p>
       )}

@@ -16,15 +16,12 @@ import {
 const ROLE_LABELS = { viewer: "Viewer", analyst: "Analyst", admin: "Admin", owner: "Owner" } as const;
 type RoleName = keyof typeof ROLE_LABELS;
 
-const pill =
-  "rounded-full px-4 py-2 text-sm font-semibold transition-transform duration-300 ease-spring active:scale-[0.97] disabled:opacity-40 disabled:active:scale-100";
-const solid = `${pill} bg-fg text-bg`;
-const ghost = `${pill} border border-hair text-fg`;
-const field =
-  "rounded-full border border-hair bg-transparent px-4 py-2 text-sm text-fg placeholder:text-muted";
+const solid = "btn btn-solid";
+const ghost = "btn";
+const field = "field";
 
 function Message({ state }: { state: ActionState }) {
-  if (state.error) return <p role="alert" className="text-sm text-high">{state.error}</p>;
+  if (state.error) return <p role="alert" className="text-sm font-semibold text-high">{state.error}</p>;
   if (state.ok) return <p role="status" className="text-sm text-muted">{state.ok}</p>;
   return null;
 }
@@ -32,8 +29,8 @@ function Message({ state }: { state: ActionState }) {
 export function CopyField({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
   return (
-    <div className="flex items-center gap-2 rounded-full border border-hair p-1 pl-4">
-      <code className="min-w-0 flex-1 truncate font-mono text-[13px]" aria-label={label}>
+    <div className="flex border-2 border-button">
+      <code className="address min-w-0 flex-1 self-center truncate px-3 text-[0.875rem]" aria-label={label}>
         {value}
       </code>
       <button
@@ -84,10 +81,10 @@ export function MemberControls({
             defaultValue={role}
             disabled={assignable.length === 0 || rolePending}
             onChange={(e) => e.currentTarget.form?.requestSubmit()}
-            className={`${field} py-1.5`}
+            className={field}
           >
             {(assignable.includes(role) ? assignable : [role, ...assignable]).map((r) => (
-              <option key={r} value={r} className="bg-core">
+              <option key={r} value={r}>
                 {ROLE_LABELS[r]}
               </option>
             ))}
@@ -97,7 +94,7 @@ export function MemberControls({
           <form action={removeAction}>
             <input type="hidden" name="orgId" value={orgId} />
             <input type="hidden" name="userId" value={userId} />
-            <button type="submit" className={`${ghost} py-1.5`} disabled={removePending}>
+            <button type="submit" className={ghost} disabled={removePending}>
               Remove
             </button>
           </form>
@@ -118,9 +115,9 @@ export function InviteForm({ orgId }: { orgId: string }) {
           Role for the new member
         </label>
         <select id="invite-role" name="role" defaultValue="analyst" className={field}>
-          <option value="viewer" className="bg-core">Viewer</option>
-          <option value="analyst" className="bg-core">Analyst</option>
-          <option value="admin" className="bg-core">Admin</option>
+          <option value="viewer">Viewer</option>
+          <option value="analyst">Analyst</option>
+          <option value="admin">Admin</option>
         </select>
         <button type="submit" className={solid} disabled={pending}>
           Create invite link
@@ -175,7 +172,7 @@ export function RevokeButton({ orgId, id }: { orgId: string; id: string }) {
     <form action={action} className="grid justify-items-end gap-1">
       <input type="hidden" name="orgId" value={orgId} />
       <input type="hidden" name="id" value={id} />
-      <button type="submit" className={`${ghost} py-1.5`} disabled={pending}>
+      <button type="submit" className={ghost} disabled={pending}>
         Revoke
       </button>
       {state.error && <Message state={state} />}
@@ -198,7 +195,7 @@ export function SignInMethods({ orgId, connected }: { orgId: string; connected: 
           return (
             <li key={id} className="flex items-center justify-between gap-3 py-3">
               <div className="flex min-w-0 items-center gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full border border-hair">
+                <span className="grid size-9 shrink-0 place-items-center">
                   <Icon />
                 </span>
                 <div className="min-w-0">
@@ -212,7 +209,7 @@ export function SignInMethods({ orgId, connected }: { orgId: string; connected: 
                   <input type="hidden" name="provider" value={id} />
                   <button
                     type="submit"
-                    className={`${ghost} py-1.5`}
+                    className={ghost}
                     disabled={pending || connected.length < 2}
                     title={connected.length < 2 ? "You need at least one way to sign in" : undefined}
                   >
@@ -222,7 +219,7 @@ export function SignInMethods({ orgId, connected }: { orgId: string; connected: 
               ) : (
                 <form action={connectSignInMethod}>
                   <input type="hidden" name="provider" value={id} />
-                  <button type="submit" className={`${solid} py-1.5`}>
+                  <button type="submit" className={solid}>
                     Connect {name}
                   </button>
                 </form>
