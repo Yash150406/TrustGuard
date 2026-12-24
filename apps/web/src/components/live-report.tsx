@@ -10,6 +10,9 @@ import { Address } from "./address";
 
 const ADVICE = {
   SAFE: "Nothing it checked points to a scam. That isn’t proof, so if you weren’t expecting this link, leave it.",
+  // Low risk, but with warnings listed below the score.
+  SAFE_WITH_SIGNS:
+    "A few things are worth a look, but nothing strongly points to a scam. If you weren’t expecting this link, leave it.",
   SUSPICIOUS:
     "Something about this link doesn’t add up. Don’t enter a password or open a file from it.",
   HIGH_RISK: "This link has the marks of a scam. Don’t open it.",
@@ -41,7 +44,8 @@ function verdict(r: Report, slow: boolean): { title: string; text: string } {
       text: "The page couldn’t be checked, so there’s no verdict. Treat the link as unknown, not as safe.",
     };
   }
-  return { title: LEVEL_LABELS[r.level], text: ADVICE[r.level] };
+  const advice = r.level === "SAFE" && r.signals.length > 0 ? "SAFE_WITH_SIGNS" : r.level;
+  return { title: LEVEL_LABELS[r.level], text: ADVICE[advice] };
 }
 
 // `example` replaces the screenshot on the example page, which has no scan behind it.
