@@ -17,7 +17,7 @@ Local values go in `apps/web/.env.local`. That file is gitignored. Never commit 
 
 | `AUTH_TRUST_HOST` | web, self-hosted only | Set to `true` when running `next start` outside Vercel. Vercel and `next dev` don't need it. Don't set it anywhere the `Host` header can be spoofed. |
 
-Worker variables (VirusTotal, Safe Browsing and URLhaus keys) are added in phase 2.
+The worker uses the same `DATABASE_URL`; compose reads it from `apps/web/.env.local`. `CHECKER_URL` and `PROXY_URL` are set in `compose.yaml` and only need changing when you run the services without Docker. VirusTotal, Safe Browsing and URLhaus keys are added when those sources are built.
 
 ## 1. Supabase (database)
 

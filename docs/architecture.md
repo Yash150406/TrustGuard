@@ -6,15 +6,17 @@ How TrustGuard is put together and what each part exposes. The design and the re
 
 ```
 apps/web         Next.js 16 app: pages, API routes, server actions, sign-in
-apps/worker      analysis worker (phase 2)
+apps/worker      takes scan jobs, collects evidence, scores and stores it
+apps/checker     opens untrusted pages in a throwaway Chromium
+apps/proxy       the checker's only way out; refuses private networks
 apps/extension   browser extension (phase 7)
-packages/core    pure logic and contracts: URL normalization, shared types, zod schemas, roles
+packages/core    pure logic and contracts: URL normalization, link checks, scoring, shared types, zod schemas, roles
 packages/db      Drizzle schema, migrations and every database query
 ```
 
 Dependencies only point one way: `apps/*` use `packages/db` and `packages/core`, `packages/db` uses `packages/core`, and `packages/core` uses nothing but zod. `core` makes no network calls and never reads the clock (time is passed in), so the extension can bundle it and its results are reproducible.
 
-Packages are consumed as TypeScript source. Next.js compiles them through `transpilePackages`; there is no separate build step.
+Packages are consumed as TypeScript source. Next.js compiles them through `transpilePackages`, and Node runs the checker and proxy directly. Only the worker has a build step: esbuild bundles it into one file, so its image contains no packages.
 
 ## Request flow today
 
@@ -26,6 +28,32 @@ extension or script ──> /api/* with Bearer token ──> requireMember() ─
 - `proxy.ts` redirects signed-out visitors to `/signin` for every page except `/signin`, `/invite/*` and the API.
 - `requireMember(action, { allowToken })` (`apps/web/src/lib/session.ts`) works out who is calling and in which org, from the session cookie (dashboard) or, where the route allows it, a `Bearer tg_...` token (extension, scripts), then checks the role allows the action. It throws `AppError` with 401 or 403 otherwise. The logic lives in `resolveMember()` so it can be tested without Next.
 - Every org-owned query goes through `packages/db` functions that take an `orgId`. `forOrg(db, orgId)` is the entry point for investigations and grows with each phase.
+
+## How a scan runs
+
+```
+web ── investigation + job, one transaction ──> Postgres <── worker ──> checker (Chromium) ──> proxy ──> internet
+```
+
+1. `startInvestigation()` (`apps/web/src/lib/investigations.ts`) validates the link, counts it against the daily limit (20 per user) and calls `submitInvestigation()`, which saves the row and its pg-boss job together.
+2. The worker picks the job up, runs the link checks from `core` and asks the checker to open the page.
+3. The checker starts a new browser, records every redirect, looks for password fields and downloads, takes a screenshot and deletes the browser. It gives up after 30 seconds; the worker stops waiting after 45.
+4. The worker validates the checker's report (`pageReportSchema`), because the checker handles hostile pages, then scores all signals with `assess()` and stores the result.
+5. The investigation page polls `GET /api/investigations/:id` once a second until it is done.
+
+| Container | Can reach | Holds |
+|---|---|---|
+| worker | database, checker | `DATABASE_URL` |
+| checker | proxy only | nothing |
+| proxy | internet, never private addresses | nothing |
+
+All three run as non-root with a read-only filesystem, no capabilities (the checker keeps one, for Chromium's own sandbox), memory limits and no published ports. The proxy connects to the exact address it checked, so a site can't swap its DNS answer afterwards.
+
+If a worker dies mid-scan, pg-boss hands the job out again after 2 minutes, up to twice. Saving is repeatable, so nothing is stored double. An hourly job closes scans nobody finished within a day and deletes screenshots older than 30 days.
+
+### Scoring
+
+`packages/core/src/analysis.ts`, version 1. Each signal has points; each category has a cap (link 60, page 70, redirects 25), and the total is clamped to 0-100. When a link leads to another site, that site's name goes through the same link checks. Confidence is separate: the summed weight of the sources that answered. Sources that aren't connected are stored as `unavailable` with a reason. A link whose page wasn't seen never gets the SAFE level.
 
 ## Organizations and roles
 
@@ -49,9 +77,9 @@ Auth.js v5 with GitHub and Google, JWT sessions, users and linked accounts store
 
 ## HTTP API
 
-All responses are JSON. Errors look like `{ "error": "<message for people>" }`; unexpected errors return 500 with a generic message and an `id` for the logs, never the underlying exception text.
+Responses are JSON, except the screenshot. Errors look like `{ "error": "<message for people>" }`; unexpected errors return 500 with a generic message and an `id` for the logs, never the underlying exception text.
 
-Authentication: a session cookie from the dashboard. API tokens (`Authorization: Bearer tg_<token>`) only work on routes that opt in with `requireMember(action, { allowToken: true })`; everything that manages the account (tokens, invites, members) is session-only, so a stolen token can't create more access. No route accepts tokens yet. The extension's endpoints will be the first, in later phases.
+Authentication: a session cookie from the dashboard. API tokens (`Authorization: Bearer tg_<token>`) only work on routes that opt in with `requireMember(action, { allowToken: true })`; everything that manages the account (tokens, invites, members) is session-only, so a stolen token can't create more access. The investigation routes are the first to accept tokens, for the extension.
 
 | Method | Path | Auth | Input | Success | Errors |
 |---|---|---|---|---|---|
@@ -60,6 +88,9 @@ Authentication: a session cookie from the dashboard. API tokens (`Authorization:
 | GET | `/api/tokens` | any member, session only | none | `200 [{ id, name, prefix, lastUsedAt, revokedAt, createdAt }]` for the caller's tokens. The token itself and its hash are never returned. | 401, 403 |
 | POST | `/api/tokens` | any member, session only | `{ "name": string, 1-60 chars after trimming }` | `201 { id, token, prefix }`. `token` is shown only in this response. | 400 bad name or JSON, 401, 403, 429 after 10 tokens per user per hour |
 | DELETE | `/api/tokens/:id` | any member, session only | none | `204`. Only the caller's own token is revoked. | 401, 403 |
+| POST | `/api/investigations` | analyst or above, token allowed | `{ "target": string }` | `201 { id, status }` | 400 bad link, 401, 403, 429 after 20 scans per user per day, 503 if the worker has never run |
+| GET | `/api/investigations/:id` | any member, token allowed | none | `200` the report: `status`, `risk`, `confidence`, `level`, `signals`, `sources`, `page`, `route`, `hasScreenshot` | 401, 403, 404 |
+| GET | `/api/investigations/:id/screenshot` | any member, token allowed | none | `200` JPEG | 401, 403, 404 |
 | POST | `/api/invites` | admin or owner, session only | `{ "role": "admin" \| "analyst" \| "viewer" }` | `201 { "url": "<origin>/invite/<code>" }` | 400 bad role, 401, 403 |
 
 Request bodies are validated with the zod schemas in `packages/core/src/schemas.ts`. Malformed JSON is a 400, not a 500.
@@ -77,6 +108,7 @@ Settings uses server actions rather than API routes. Each returns `{ ok?, error?
 | `revokeTokenAction(id)` | any member | Revokes one of the caller's tokens |
 | `connectSignInMethod(provider)` | any member | Starts the GitHub or Google login and links it to the current user |
 | `disconnectSignInMethod(provider)` | any member | Removes a sign-in method if another remains |
+| `startScan(target)` | analyst or above | Starts an investigation and opens its page |
 | `switchOrg(orgId)` | any member of that org | Sets the active org |
 | `signOutAction()` | signed in | Clears the active org and signs out |
 
@@ -99,4 +131,6 @@ Set in `apps/web/src/lib/headers.ts` for every response: Content-Security-Policy
 
 - `packages/core`: plain unit tests.
 - `packages/db` and the web routes and actions: tests run against PGlite, an in-memory Postgres, with the real migrations applied. Each test gets a fresh clone of a migrated template database. Database test files run one at a time because each boots a WASM Postgres.
+- `apps/checker`: a real Chromium against local pages, with a second address and a UDP port standing in for the private network. The test fails if anything reaches them.
+- `apps/worker`: PGlite and a fake checker, including broken, oversized and hostile answers.
 - CI (`.github/workflows/ci.yml`) runs lint, typecheck, tests and the web build on every PR and push to `main`, plus a gitleaks secret scan.

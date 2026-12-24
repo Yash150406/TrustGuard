@@ -158,11 +158,11 @@ Distribution: Microsoft Edge Add-ons (free) and unpacked zip on GitHub releases 
 
 ## 11. UI
 
-Dashboard and website use direction C, "Signal room": near-black ground, two-layer machined panels (outer shell, inner core) in a bento grid, light hairlines, a ring gauge for the score, and one background glow tinted by the verdict. Dark first, with a light theme from the same tokens. Sora for display, Manrope for text, JetBrains Mono only for literal technical values (URLs, IPs, hashes). Tokens live in `apps/web/src/app/globals.css` and are documented in `docs/design.md`.
+Dashboard and website use the "X-ray" design (it replaced direction C, "Signal room", on 2026-12-24): baggage scanner orange and steel blue, flat areas, square corners, red only for what was flagged. Light and dark follow the device. Archivo for text, JetBrains Mono only for literal technical values (URLs, IPs, hashes). Tokens live in `apps/web/src/app/globals.css` and are documented in `docs/design.md`.
 
 PDF reports use direction B, "Analyst report": a findings document on cool paper with a plain-language headline, a verdict seal, numbered findings, then the evidence. Newsreader headings, Public Sans text.
 
-The extension popup and warning page use the direction C tokens.
+The extension popup and warning page use the same tokens.
 
 ## 12. Docs
 

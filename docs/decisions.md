@@ -68,3 +68,25 @@ One entry per non-obvious decision, written when it is made.
 **Decided:** Aniruddha More (Aniruddha072) joins as a collaborator and project lead alongside Yash More. From now on commits are split by area: Aniruddha takes backend, infra, security, CI and deployment; Yash takes the UI, design and the browser extension. Earlier history is left as it is.
 **Why:** both are working on the project, and the history should show who did which part.
 **Also:** external accounts and API keys (Supabase, Vercel, OAuth apps, threat intel keys, Oracle, Edge Add-ons) are registered under Aniruddha's account.
+
+## 2026-12-24: Browser split out of the worker
+
+**Decided:** three services instead of one: `apps/worker` (jobs, database, scoring), `apps/checker` (Chromium) and `apps/proxy` (outbound filter), run with Docker Compose.
+**Why:** the spec put Playwright inside the worker, but the worker holds the database password, and the spec also says untrusted pages never run next to user data. If a page breaks out of the browser now, it lands in a container with no secrets and no network except the proxy. The checker and proxy come from the standalone link checker project.
+**Alternatives:** one container with network rules inside it (weaker: same process space as the database password).
+
+## 2026-12-24: "Low risk" on screen, SAFE in the data
+
+**Decided:** the SAFE level is shown as "Low risk", and a link whose page couldn't be opened gets no level.
+**Why:** only 3 of 12 sources are connected. A green "Safe" would promise more than was checked.
+
+## 2026-12-24: Screenshots stored in Postgres for now
+
+**Decided:** screenshots are kept with the page result (about 0.1 MB each) and deleted after 30 days, instead of using Supabase Storage.
+**Why:** no extra key or service to set up while scanning is new. Move them before the 500 MB free database fills up; the limit is noted in `packages/db/src/scans.ts`.
+
+## 2026-12-24: X-ray replaces Signal room
+
+**Decided:** the app and website use the X-ray design from the standalone link checker (orange, steel blue, flat areas, Archivo). PDF reports keep "Analyst report".
+**Why:** owner's pick after seeing both. It explains the product by itself, and it makes the page's picture the main thing on a report.
+**What changes:** there is no green for low risk, the sign-in page is now the start screen, and `/example` shows a sample report without signing in.

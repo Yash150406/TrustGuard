@@ -18,7 +18,7 @@ TrustGuard pulls evidence from URL structure, domain registration, DNS, TLS cert
 
 ## Status
 
-**Phase 1 of 11 is complete and deployed.** The foundation is live: sign-in, organizations, roles, invites, API tokens and the full database, all running on free tiers. Scanning arrives in phase 2. The [roadmap](#roadmap) shows what lands when.
+**Phase 1 of 11 is complete and deployed.** Scanning now works end to end in this code, but is not deployed yet: paste a link and an isolated browser opens it, follows its redirects, takes a screenshot and scores what it finds. Three of the twelve planned evidence sources are connected, and every result says which ones are missing. The [roadmap](#roadmap) shows what lands when.
 
 ## Why TrustGuard
 
@@ -33,17 +33,19 @@ Most URL checkers give you a verdict and nothing else. When a link looks off, an
 
 | Score | Level | Meaning |
 |---|---|---|
-| 0-39 | **SAFE** | No significant risk signals found. Not a guarantee. |
+| 0-39 | **SAFE**, shown as "Low risk" | No significant risk signals found. Not a guarantee. |
 | 40-69 | **SUSPICIOUS** | At least one meaningful indicator. Be careful. |
 | 70-100 | **HIGH RISK** | Strong evidence. Avoid interacting. |
 
+A link whose page couldn't be opened gets no level at all, unless the link alone is already suspicious.
+
 ## Architecture
 
-Where the system is heading. The web app, database and sign-in are live today; the worker and job queue arrive in phase 2.
+The web app, database and sign-in are live today. The worker, checker and proxy are built and run with Docker, but not deployed yet. Dashed parts are planned.
 
 ```mermaid
 flowchart LR
-  ext[Browser extension] -->|API token| web
+  ext[Browser extension] -.->|API token| web
   user[Dashboard] -->|session| web
   subgraph Vercel
     web[Next.js app<br/>pages, API, sign-in]
@@ -53,19 +55,24 @@ flowchart LR
     queue[[Job queue]]
   end
   subgraph Worker["Oracle Cloud VM"]
-    worker[Analysis worker<br/>Playwright, OCR]
+    worker[Worker<br/>jobs, scoring]
+    checker[Checker<br/>Chromium]
+    proxy[Proxy<br/>refuses private networks]
   end
   web --> db
   web --> queue
   queue --> worker
-  worker --> intel[(VirusTotal, Safe Browsing,<br/>URLhaus, RDAP, DNS, TLS, crt.sh)]
+  worker --> checker --> proxy --> sites((Suspicious<br/>websites))
+  worker -.-> intel[(VirusTotal, Safe Browsing,<br/>URLhaus, RDAP, DNS, TLS, crt.sh)]
   worker --> db
 ```
 
-The worker only makes outbound connections, so untrusted pages are opened on a machine that holds no user data and exposes no ports. Scoring will live in `packages/core`, a pure package with no network calls and no clock reads, so the same evidence always produces the same score.
+Untrusted pages are opened only in the checker, which has no database access and no way out except the proxy. The worker makes outbound connections only, and none of the three expose a port. Scoring lives in `packages/core`, a pure package with no network calls and no clock reads, so the same evidence always produces the same score.
 
 ## Built so far
 
+- **Scanning:** link checks (disguised names, lookalike letters, shorteners and more), the real page opened in a throwaway browser, every redirect recorded, a screenshot, and a live report with score, confidence and reasons
+- **Isolation:** worker, checker and proxy as separate locked-down containers; private addresses refused on every request, including redirects and page resources
 - **Accounts:** sign in with GitHub or Google, and connect both to the same account from Settings
 - **Organizations:** personal org on first sign-in, single-use invite links, four roles (viewer, analyst, admin, owner), org switching
 - **API tokens:** for the extension, stored only as hashes, revocable, and unable to manage the account even if stolen
@@ -91,9 +98,9 @@ Found something? Please report it privately: see [SECURITY.md](SECURITY.md).
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Foundation: monorepo, schema, auth, orgs, settings, CI, deploy | ✅ Done |
-| 2 | URL scanner, VirusTotal, Safe Browsing, URLhaus, domain age, scoring engine, worker | Next |
-| 3 | DNS, TLS, certificate history and redirect chains, with SSRF protection | Planned |
-| 4 | Page behavior, phishing language, screenshots and OCR in a sandbox | Planned |
+| 2 | URL scanner, VirusTotal, Safe Browsing, URLhaus, domain age, scoring engine, worker | In progress: scanner, scoring and worker built |
+| 3 | DNS, TLS, certificate history and redirect chains, with SSRF protection | Redirects and SSRF protection built |
+| 4 | Page behavior, phishing language, screenshots and OCR in a sandbox | Sandbox and screenshots built |
 | 5 | URL DNA, evidence correlation, confidence and plain-language explanations | Planned |
 | 6 | Interactive threat infrastructure graph and phishing campaign matching | Planned |
 | 7 | Browser extension: page, click, hover, copy, form and download protection | Planned |
@@ -125,7 +132,14 @@ cp .env.example apps/web/.env.local   # then fill it in, see docs/environment.md
 pnpm --filter web dev                  # http://localhost:3000
 ```
 
+To scan links, also start the worker, checker and proxy (needs Docker 28 or newer):
+
 ```bash
+docker compose --env-file apps/web/.env.local up --build
+```
+
+```bash
+pnpm --filter checker exec playwright install chromium   # once, for the checker tests
 pnpm test        # all packages
 pnpm typecheck
 pnpm lint
@@ -137,7 +151,9 @@ pnpm lint
 
 ```
 apps/web          Next.js app: pages, API routes, server actions, sign-in
-apps/worker       analysis worker (phase 2)
+apps/worker       takes scan jobs, collects evidence, scores it
+apps/checker      opens untrusted pages in a throwaway browser
+apps/proxy        the checker's only way out; refuses private networks
 apps/extension    browser extension (phase 7)
 packages/core     pure logic: URL normalization, shared types, schemas, roles, scoring
 packages/db       Drizzle schema, migrations and every database query

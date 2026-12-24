@@ -6,3 +6,5 @@ export * from "./rate-limit";
 export * from "./intel-cache";
 export * from "./investigations";
 export * from "./accounts";
+export * from "./queue";
+export * from "./scans";

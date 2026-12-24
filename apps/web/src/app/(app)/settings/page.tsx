@@ -23,19 +23,19 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
   const canInvite = can(me.role, "org:invite");
 
   return (
-    <div className="grid grid-cols-1 gap-6">
+    <div className="gutter grid grid-cols-1 gap-12 pt-10 pb-24">
       <div>
-        <h1 className="font-display text-3xl font-light">Settings</h1>
-        <p className="text-muted">
-          {org?.name}. You&apos;re {me.role === "admin" || me.role === "analyst" ? "an" : "a"}{" "}
+        <h1 className="heading">Settings</h1>
+        <p className="mt-2 text-muted">
+          {org?.name}. You&apos;re {me.role === "viewer" ? "a" : "an"}{" "}
           {me.role} here.
         </p>
       </div>
 
-      <div className="grid grid-cols-1 gap-3.5 md:grid-cols-12">
-        <section className="panel-shell md:col-span-7" aria-labelledby="members-h">
-          <div className="panel-core">
-            <h2 id="members-h" className="mb-3 font-display text-[15px] font-medium text-muted">
+      <div className="grid grid-cols-1 gap-x-16 gap-y-14 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <section className="border-t-2 border-fg pt-5" aria-labelledby="members-h">
+          <div>
+            <h2 id="members-h" className="mb-2 text-xl">
               Members
             </h2>
             <ul className="divide-y divide-hair">
@@ -66,9 +66,9 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           </div>
         </section>
 
-        <section className="panel-shell md:col-span-5" aria-labelledby="invite-h">
-          <div className="panel-core grid grid-cols-1 content-start gap-3">
-            <h2 id="invite-h" className="font-display text-[15px] font-medium text-muted">
+        <section className="border-t-2 border-fg pt-5" aria-labelledby="invite-h">
+          <div className="grid grid-cols-1 content-start gap-3">
+            <h2 id="invite-h" className="-mb-1 text-xl">
               Invite someone
             </h2>
             {canInvite ? (
@@ -85,10 +85,10 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           </div>
         </section>
 
-        <section className="panel-shell md:col-span-7" aria-labelledby="tokens-h">
-          <div className="panel-core grid grid-cols-1 gap-4">
+        <section className="border-t-2 border-fg pt-5" aria-labelledby="tokens-h">
+          <div className="grid grid-cols-1 gap-4">
             <div>
-              <h2 id="tokens-h" className="font-display text-[15px] font-medium text-muted">
+              <h2 id="tokens-h" className="mb-2 text-xl">
                 API tokens
               </h2>
               <p className="text-sm text-muted">
@@ -104,7 +104,7 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
                     <div className="min-w-0">
                       <p className="font-semibold">{t.name}</p>
                       <p className="text-sm text-muted">
-                        <code className="font-mono text-[12.5px]">{t.prefix}…</code> · created{" "}
+                        <code className="address text-[0.875rem]">{t.prefix}…</code> · created{" "}
                         {dateFmt.format(t.createdAt)}
                         {t.lastUsedAt ? `, last used ${dateFmt.format(t.lastUsedAt)}` : ", never used"}
                       </p>
@@ -121,19 +121,19 @@ export default async function Settings({ searchParams }: PageProps<"/settings">)
           </div>
         </section>
 
-        <section className="panel-shell md:col-span-5" aria-labelledby="methods-h">
-          <div className="panel-core grid grid-cols-1 content-start gap-2">
+        <section className="border-t-2 border-fg pt-5" aria-labelledby="methods-h">
+          <div className="grid grid-cols-1 content-start gap-2">
             <div>
-              <h2 id="methods-h" className="font-display text-[15px] font-medium text-muted">
+              <h2 id="methods-h" className="mb-2 text-xl">
                 Sign-in methods
               </h2>
               <p className="text-sm text-muted">
                 Connect both to sign in with either one. You need at least one.
               </p>
             </div>
-            {notice && <p role="status" className="text-sm text-safe">{notice}</p>}
+            {notice && <p role="status" className="text-sm font-semibold">{notice}</p>}
             {linkError && (
-              <p role="alert" className="text-sm text-high">
+              <p role="alert" className="text-sm font-semibold text-high">
                 {linkError}
               </p>
             )}

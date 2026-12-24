@@ -1,0 +1,59 @@
+# The analysis side of TrustGuard. The web app runs separately (Vercel, or `pnpm --filter web dev`).
+#
+#   docker compose --env-file apps/web/.env.local up --build
+#
+# database <- worker -> checker (Chromium) -> proxy -> internet
+#
+# The checker opens untrusted pages, so it has no database access and no route out except the proxy,
+# which refuses private networks. Nothing here publishes a port.
+x-locked: &locked
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-internal: &internal
+  internal: true
+  driver_opts:
+    com.docker.network.bridge.gateway_mode_ipv4: isolated # no route to the host either (Docker 28+)
+
+services:
+  worker:
+    <<: *locked
+    build: { context: ., dockerfile: apps/worker/Dockerfile }
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set it with --env-file apps/web/.env.local}
+      CHECKER_URL: http://checker:3001
+    security_opt: ["no-new-privileges:true"]
+    stop_grace_period: 60s # lets a running scan finish
+    mem_limit: 256m
+    networks: [checks, database]
+
+  checker:
+    <<: *locked
+    build: { context: ., dockerfile: apps/checker/Dockerfile }
+    environment: { PROXY_URL: "http://proxy:3002" }
+    cap_add: [SYS_CHROOT] # the seccomp profile only permits chroot, which Chromium's sandbox needs, with this
+    security_opt:
+      - no-new-privileges:true
+      # Playwright's profile: lets Chromium use its own sandbox inside the container.
+      - seccomp=apps/checker/seccomp_profile.json
+    tmpfs: [/tmp, /home/pwuser]
+    shm_size: 1gb
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 512
+    networks: [checks, browsing]
+
+  proxy:
+    <<: *locked
+    build: { context: ., dockerfile: apps/proxy/Dockerfile }
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    networks: [browsing, egress]
+
+networks:
+  database:
+  egress:
+  checks: *internal
+  browsing: *internal
