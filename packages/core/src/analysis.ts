@@ -2,7 +2,7 @@ import type { PageReport } from "./page-report";
 import { levelFor, type RiskLevel, type Signal, type SourceId, type SourceResult } from "./types";
 
 // Bump when points, caps or rules change. Stored with every result.
-export const SCORING_VERSION = "1";
+export const SCORING_VERSION = "2"; // 2: VirusTotal, Safe Browsing and URLhaus signals
 
 const CATEGORY_CAPS: Record<string, number> = { url: 60, page: 70, redirects: 25 };
 
