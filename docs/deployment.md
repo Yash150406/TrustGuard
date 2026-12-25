@@ -41,13 +41,41 @@ The Google client is shared with local development. Add the production domain as
 
 ## Worker, checker and proxy
 
-On the VM, with Docker 28 or newer and a copy of the repo, put `DATABASE_URL=...` in `.env` next to `compose.yaml` and run:
+These run with Docker Compose on an Oracle Cloud Always Free VM. Compose publishes no ports, so only SSH needs to be reachable.
+
+Oracle often answers "Out of capacity" for the free shapes; try again later. Meanwhile any machine with Docker 28 or newer can run the same stack from the repo with `docker compose --env-file apps/web/.env.local up -d --build`. It only connects out, and it restarts whenever Docker does, so scans work while that machine is on.
+
+1. Create an instance with shape `VM.Standard.A1.Flex`, 2 OCPUs and 12 GB of memory (at least 2 OCPUs, because the checker asks for 2 CPUs), image Canonical Ubuntu 24.04 (the aarch64 build), and your SSH public key. Keep the default SSH ingress rule and add no others.
+2. SSH in and clone the repo:
+
+   ```bash
+   ssh ubuntu@<public ip>
+   git clone https://github.com/Yash150406/TrustGuard.git ~/trustguard
+   ```
+
+3. From your machine, copy over a `.env` that holds `DATABASE_URL` and whichever reputation keys you have ([environment.md](environment.md), section 6), and nothing else:
+
+   ```bash
+   scp vm.env ubuntu@<public ip>:trustguard/.env
+   ```
+
+4. On the VM, run the setup script. It takes the branch to deploy, `main` by default:
+
+   ```bash
+   bash ~/trustguard/deploy/setup-vm.sh
+   ```
+
+   It installs Docker from Docker's apt repo (28 or newer is needed for the isolated networks), adds a 2 GB swapfile if there's no swap, checks out the branch, starts the stack and waits until all three services log that they're ready. The first build takes several minutes. It's safe to run again.
+
+Log out and back in once afterwards so `docker` works without `sudo`. To update later:
 
 ```bash
-docker compose up -d --build
+cd ~/trustguard && git pull && docker compose up -d --build
 ```
 
-The first start creates the queue tables in a separate `pgboss` schema, which Supabase's REST API doesn't expose. Until then, starting a scan answers "Scanning isn't set up yet". No ports need opening on the VM. The images have only been built and run on x86 so far, not on the ARM VM.
+Logs: `docker compose logs -f` from `~/trustguard`, or name one service, e.g. `docker compose logs -f worker`.
+
+The first start creates the queue tables in a separate `pgboss` schema, which Supabase's REST API doesn't expose. Until then, starting a scan answers "Scanning isn't set up yet".
 
 ## Database migrations
 

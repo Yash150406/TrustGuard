@@ -4,7 +4,13 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from "vitest";
 import { normalizeTarget, SOURCE_IDS, type PageReport } from "@trustguard/core";
 import { ensurePersonalOrg, forOrg, type DB } from "@trustguard/db";
 import { makeUser, testDb } from "@trustguard/db/testing";
-import { investigate } from "./investigate";
+import { investigate, type SourceKeys } from "./investigate";
+import { checkUrlhaus } from "./sources/urlhaus";
+
+vi.mock("./sources/urlhaus", async (real) => {
+  const mod = await real<typeof import("./sources/urlhaus")>();
+  return { checkUrlhaus: vi.fn(mod.checkUrlhaus) };
+});
 
 const page: PageReport = {
   opened: true,
@@ -36,11 +42,17 @@ beforeEach(async () => {
   who = { userId: u.id, orgId: await ensurePersonalOrg(db, u) };
 });
 
-async function run(link: string, status: number, body: unknown, url = checkerUrl) {
+async function run(
+  link: string,
+  status: number,
+  body: unknown,
+  url = checkerUrl,
+  keys: SourceKeys = {},
+) {
   answer = { status, body: typeof body === "string" ? body : JSON.stringify(body) };
   const mine = forOrg(db, who.orgId).investigations;
   const { id } = await mine.create(normalizeTarget(link), who.userId);
-  await investigate(db, id, url);
+  await investigate(db, id, url, keys);
   const r = (await mine.report(id))!;
   const source = (name: string) => r.sources.find((s) => s.source === name);
   return { ...r, source, ids: r.signals.map((s) => s.signalId) };
@@ -106,6 +118,30 @@ test.each([
     status: expected,
     reason: expect.stringMatching(reason),
   });
+});
+
+test("a blocklist hit is scored with the page and counts toward confidence", async () => {
+  vi.mocked(checkUrlhaus).mockResolvedValueOnce({
+    result: { source: "urlhaus", status: "ok" },
+    signals: [
+      {
+        id: "urlhaus-online",
+        category: "urlhaus",
+        points: 70,
+        source: "urlhaus",
+        evidenceRef: "urlhaus.url",
+        summary: "URLhaus lists this link as spreading malware, and it's still active.",
+      },
+    ],
+  });
+  const r = await run("https://example.com/", 200, { ...page, hasPassword: true }, checkerUrl, {
+    urlhaus: "key",
+  });
+  expect(checkUrlhaus).toHaveBeenCalledWith("https://example.com/", "key");
+  expect(r.investigation).toMatchObject({ risk: 90, confidence: 40, level: "HIGH_RISK" });
+  expect(r.ids).toEqual(["urlhaus-online", "password"]);
+  expect(r.source("urlhaus")).toMatchObject({ status: "ok" });
+  expect(r.source("virustotal")).toMatchObject({ status: "unavailable" });
 });
 
 test("an unreachable checker still leaves the link checks", async () => {

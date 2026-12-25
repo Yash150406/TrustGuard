@@ -14,10 +14,12 @@ Local values go in `apps/web/.env.local`. That file is gitignored. Never commit 
 | `AUTH_GITHUB_SECRET` | web | GitHub OAuth app, Client secret |
 | `AUTH_GOOGLE_ID` | web | Google Cloud OAuth client, Client ID |
 | `AUTH_GOOGLE_SECRET` | web | Google Cloud OAuth client, Client secret |
-
 | `AUTH_TRUST_HOST` | web, self-hosted only | Set to `true` when running `next start` outside Vercel. Vercel and `next dev` don't need it. Don't set it anywhere the `Host` header can be spoofed. |
+| `VIRUSTOTAL_API_KEY` | worker, optional | VirusTotal, see section 6 |
+| `SAFE_BROWSING_API_KEY` | worker, optional | Google Cloud API key, see section 6 |
+| `URLHAUS_AUTH_KEY` | worker, optional | abuse.ch Auth-Key, see section 6 |
 
-The worker uses the same `DATABASE_URL`; compose reads it from `apps/web/.env.local`. `CHECKER_URL` and `PROXY_URL` are set in `compose.yaml` and only need changing when you run the services without Docker. VirusTotal, Safe Browsing and URLhaus keys are added when those sources are built.
+The worker uses the same `DATABASE_URL`; compose reads it from `apps/web/.env.local`. `CHECKER_URL` and `PROXY_URL` are set in `compose.yaml` and only need changing when you run the services without Docker. Without one of the three reputation keys, that check shows as "Not connected yet" on reports and confidence stays lower. The web app doesn't need these keys, so they don't go in Vercel.
 
 ## 1. Supabase (database)
 
@@ -95,6 +97,22 @@ AUTH_GOOGLE_SECRET=<client secret>
 ```
 
 Start the app with `pnpm --filter web dev` and open http://localhost:3000. If a variable is missing, startup stops with a message naming it.
+
+## 6. Reputation checks (worker)
+
+All three are free, and all three only allow non-commercial use on the free tier. Every scanned link is sent to all three.
+
+- **VirusTotal.** Sign up at https://www.virustotal.com/gui/join-us, then copy the key from https://www.virustotal.com/gui/my-apikey into `VIRUSTOTAL_API_KEY`. The free key allows 4 lookups a minute and 500 a day. A link VirusTotal has never seen shows as "hasn't seen this link"; the worker doesn't submit new links.
+- **Google Safe Browsing.** In the same Google Cloud project as sign-in, enable the Safe Browsing API at https://console.cloud.google.com/apis/library/safebrowsing.googleapis.com. Then create an API key under **Credentials**, restrict it to the Safe Browsing API, and copy it into `SAFE_BROWSING_API_KEY`. No billing account is needed.
+- **URLhaus.** Sign in at https://auth.abuse.ch/ (GitHub or Google works), generate an **Auth-Key**, and copy it into `URLHAUS_AUTH_KEY`.
+
+Add the lines to `apps/web/.env.local` for local runs, and to `.env` on the VM:
+
+```
+VIRUSTOTAL_API_KEY=<key>
+SAFE_BROWSING_API_KEY=<key>
+URLHAUS_AUTH_KEY=<key>
+```
 
 ## If a secret leaks
 
