@@ -18,20 +18,22 @@ const ADVICE = {
   HIGH_RISK: "This link has the marks of a scam. Don’t open it.",
 };
 
-function verdict(r: Report, slow: boolean): { title: string; text: string } {
+function verdict(r: Report, seconds: number): { title: string; text: string } {
   if (r.status === "queued") {
-    return slow
+    return seconds > 20
       ? {
           title: "Still waiting",
           text: "The checker hasn’t picked this up yet. It may be offline. This page updates by itself.",
         }
-      : { title: "Waiting for the checker", text: "Your link is next in line." };
+      : { title: "Waiting for the checker", text: "Your link has been queued for processing." };
   }
   if (r.status === "running") {
-    return {
-      title: "Opening the link",
-      text: "Most checks finish within 30 seconds.",
-    };
+    return seconds > 120
+      ? {
+          title: "The check is taking longer than expected",
+          text: "The worker may be retrying or unavailable. No verdict is available yet.",
+        }
+      : { title: "Opening the link", text: "Most checks finish within 30 seconds." };
   }
   if (r.status === "failed")
     return {
@@ -66,6 +68,8 @@ export function LiveReport({
   useEffect(() => {
     if (!live) return;
     let stopped = false;
+    const elapsed = () =>
+      Math.max(0, Math.floor((Date.now() - Date.parse(initial.createdAt)) / 1000));
     const poll = async () => {
       try {
         const res = await fetch(`/api/investigations/${id}`);
@@ -73,18 +77,18 @@ export function LiveReport({
       } catch {
         // A dropped connection: the next round tries again.
       }
-      if (!stopped) timer = setTimeout(poll, 1000);
+      if (!stopped) timer = setTimeout(poll, elapsed() > 120 ? 10_000 : 1000);
     };
     let timer = setTimeout(poll, 1000);
-    const clock = setInterval(() => setSeconds((s) => s + 1), 1000);
+    const clock = setInterval(() => setSeconds(elapsed()), 1000);
     return () => {
       stopped = true;
       clearTimeout(timer);
       clearInterval(clock);
     };
-  }, [id, live]);
+  }, [id, live, initial.createdAt]);
 
-  const { title, text } = verdict(report, seconds > 20);
+  const { title, text } = verdict(report, seconds);
   const { page, route, level, risk, sources } = report;
   const final = route?.final ?? report.target;
   const ran = sources.filter((s) => s.status !== "unavailable");
@@ -159,7 +163,11 @@ export function LiveReport({
                 ) : live ? (
                   <>
                     <p className="text-[clamp(2.5rem,7vw,4.5rem)] leading-none font-bold tabular-nums [font-stretch:112%]">
-                      {seconds}s
+                      {seconds >= 3600
+                        ? `${Math.floor(seconds / 3600)}h`
+                        : seconds >= 60
+                          ? `${Math.floor(seconds / 60)}m`
+                          : `${seconds}s`}
                     </p>
                     <span className="beam" aria-hidden="true" />
                   </>
