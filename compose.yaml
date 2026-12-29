@@ -24,6 +24,10 @@ services:
     environment:
       DATABASE_URL: ${DATABASE_URL:?set it with --env-file apps/web/.env.local}
       CHECKER_URL: http://checker:3001
+      # Optional reputation keys (docs/environment.md, section 6). Empty means "not connected".
+      VIRUSTOTAL_API_KEY: ${VIRUSTOTAL_API_KEY:-}
+      SAFE_BROWSING_API_KEY: ${SAFE_BROWSING_API_KEY:-}
+      URLHAUS_AUTH_KEY: ${URLHAUS_AUTH_KEY:-}
     security_opt: ["no-new-privileges:true"]
     stop_grace_period: 60s # lets a running scan finish
     mem_limit: 256m
