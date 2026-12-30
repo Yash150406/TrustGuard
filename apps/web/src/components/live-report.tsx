@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
-import type { RiskLevel } from "@trustguard/core";
+import { assess, scanUrl, type RiskLevel } from "@trustguard/core";
 import { ScanAgain } from "@/app/(app)/scan-form";
 import type { Report } from "@/lib/investigations";
 import { LEVEL_LABELS, LEVEL_TEXT, SOURCE_LABELS } from "@/lib/labels";
@@ -18,14 +18,45 @@ const ADVICE = {
   HIGH_RISK: "This link has the marks of a scam. Don’t open it.",
 };
 
+// Use the same local rules as the worker. This reads the URL text only, never the site.
+function AddressCheck({ target }: { target: string }) {
+  const findings = scanUrl(target);
+  const { level } = assess(findings, [{ source: "local", status: "ok" }]);
+  return (
+    <section className="mt-6 border-t border-hair pt-5" aria-labelledby="address-check">
+      <h2 id="address-check" className="text-lg">URL check</h2>
+      {findings.length > 0 ? (
+        <>
+          <p className="mt-2 font-bold text-warn">
+            {level === "SUSPICIOUS" ? "Suspicious address" : "Warning signs in this address"}
+          </p>
+          <ul className="mt-3 grid gap-3">
+            {findings.map((finding) => (
+              <li key={finding.id} className="grid grid-cols-[22px_minmax(0,1fr)] gap-3.5">
+                <Mark className="bg-high text-bg">!</Mark>
+                <span className="[overflow-wrap:anywhere]">{finding.summary}</span>
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="mt-2">No warning signs found in the address itself.</p>
+      )}
+      <p className="mt-3 text-sm text-muted">
+        This check only reads the URL. It cannot confirm the page is safe or tell where a redirect leads.
+      </p>
+    </section>
+  );
+}
+
 function verdict(r: Report, seconds: number): { title: string; text: string } {
   if (r.status === "queued") {
     return seconds > 20
       ? {
-          title: "Still waiting",
-          text: "The checker hasn’t picked this up yet. It may be offline. This page updates by itself.",
+          title: "Full scan delayed",
+          text: "The address check is ready. The page checker hasn’t started yet. This report updates automatically.",
         }
-      : { title: "Waiting for the checker", text: "Your link has been queued for processing." };
+      : { title: "Full scan queued", text: "The address check is ready. We’ll update this report when the page check finishes." };
   }
   if (r.status === "running") {
     return seconds > 120
@@ -38,7 +69,7 @@ function verdict(r: Report, seconds: number): { title: string; text: string } {
   if (r.status === "failed")
     return {
       title: "The check didn’t finish",
-      text: "There’s no result for this link. Try checking it again.",
+      text: "The full scan failed. You can still review the address below or try again.",
     };
   if (!r.level) {
     return {
@@ -106,6 +137,7 @@ export function LiveReport({
           <h1 className={`heading ${level ? LEVEL_TEXT[level] : ""}`}>{title}</h1>
           <p className="mt-3 text-muted">{text}</p>
         </div>
+        {(live || status === "failed") && <AddressCheck target={report.target} />}
         {level && risk !== null && <Score risk={risk} level={level} />}
         {report.confidence !== null && (
           <p className="mt-4">
@@ -160,6 +192,10 @@ export function LiveReport({
                     alt={`Screenshot of the page at ${new URL(final).host}`}
                     className="h-full w-full object-cover object-top"
                   />
+                ) : live && seconds > 120 ? (
+                  <p className="max-w-[34ch] p-5 text-center text-muted">
+                    Page preview delayed. You can return to this report later.
+                  </p>
                 ) : live ? (
                   <>
                     <p className="text-[clamp(2.5rem,7vw,4.5rem)] leading-none font-bold tabular-nums [font-stretch:112%]">
@@ -186,10 +222,9 @@ export function LiveReport({
           <figcaption className="mt-3.5 text-sm">
             {example
               ? "Example only. This page is made up."
-              : live
-                ? "The page is loading on the server, not on your device."
-                : report.hasScreenshot &&
-                  "This is a picture of the page, so nothing in it can be clicked."}
+              : report.hasScreenshot
+                ? "This is a picture of the page, so nothing in it can be clicked."
+                : live && "The full scan runs in an isolated browser on the server."}
           </figcaption>
         </figure>
       </div>
