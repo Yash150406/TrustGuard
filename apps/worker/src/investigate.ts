@@ -8,7 +8,6 @@ import {
   SCORING_VERSION,
   type PageReport,
   type Signal,
-  type SourceId,
   type SourceResult,
 } from "@trustguard/core";
 import { beginScan, finishScan, saveSource, type DB } from "@trustguard/db";
