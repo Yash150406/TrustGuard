@@ -150,3 +150,34 @@ test("an unreachable checker still leaves the link checks", async () => {
   log.mockRestore();
   expect(r.investigation).toMatchObject({ status: "complete", level: "SUSPICIOUS" });
 });
+
+test("the extended checker uses exact public metadata and detects pressure and brand mismatch", async () => {
+  const real = globalThis.fetch;
+  const mock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    const url = new URL(String(input));
+    if (url.origin === checkerUrl) return real(input, init);
+    expect(init?.redirect).toBe("error");
+    switch (url.hostname) {
+      case "data.iana.org": return Response.json({ services: [[["com"], ["https://registry.example/"]]] });
+      case "registry.example": return Response.json({
+        ldhName: "example.com", events: [{ eventAction: "registration", eventDate: "2000-01-01" }],
+      });
+      case "cloudflare-dns.com": return Response.json({ Status: 0, Answer: [{ type: 1, data: "192.0.2.1" }] });
+      case "crt.sh": return Response.json([{ name_value: "example.com", not_before: "2024-01-01" }]);
+      default: throw new Error("unexpected request");
+    }
+  });
+  try {
+    const r = await run(page.final, 200, {
+      ...page, hasPassword: true,
+      observations: { hasText: true, request: true, urgent: true, threat: false, brands: ["paypal"] },
+      certificate: { host: "example.com", validFrom: 100, validTo: 4102444800, protocol: "TLS 1.3" },
+    });
+    for (const key of ["tls", "rdap", "dns", "crtsh", "phishing", "visual"])
+      expect(r.source(key)?.status).toBe("ok");
+    expect(r.investigation.confidence).toBe(65);
+    expect(r.ids).toEqual(expect.arrayContaining(["phishing-warning", "visual-warning"]));
+  } finally {
+    mock.mockRestore();
+  }
+});
