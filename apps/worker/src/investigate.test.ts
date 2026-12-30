@@ -181,3 +181,10 @@ test("the extended checker uses exact public metadata and detects pressure and b
     mock.mockRestore();
   }
 });
+
+test("a link containing a query never goes to a third-party URL reputation service", async () => {
+  vi.mocked(checkUrlhaus).mockClear();
+  const r = await run("https://example.com/?token=example", 200, page, checkerUrl, { urlhaus: "mock" });
+  expect(checkUrlhaus).not.toHaveBeenCalled();
+  expect(r.source("urlhaus")?.status).toBe("unavailable");
+});
