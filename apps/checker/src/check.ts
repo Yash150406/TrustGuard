@@ -74,6 +74,7 @@ export async function checkLink(
       }
     });
 
+    let certificate: { host: string; protocol: string; validFrom: number; validTo: number } | null = null;
     let status: number | null = null;
     let error: string | null = null;
     try {
@@ -82,6 +83,12 @@ export async function checkLink(
         timeout: 20_000,
       });
       status = response?.status() ?? null;
+      if (response) {
+        const details = await response.securityDetails().catch(() => null);
+        if (details?.protocol && details.validFrom !== undefined && details.validTo !== undefined)
+          certificate = { host: new URL(response.url()).hostname.replace(/\.$/, ""), protocol: details.protocol,
+            validFrom: details.validFrom, validTo: details.validTo };
+      }
       // Gives script redirects and late content a moment; busy pages never go idle.
       await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});
     } catch (e) {
@@ -92,6 +99,20 @@ export async function checkLink(
       }
     }
     const opened = error === null;
+    // Collect a bounded set of observations, never input values or raw page text.
+    const observations = opened ? await page.evaluate(() => {
+      const sentence = (document.body?.innerText ?? "").slice(0, 16000);
+      const labels = [...document.querySelectorAll("img[alt],svg[aria-label]")]
+        .slice(0, 24).map(el => (el.getAttribute("alt") || el.getAttribute("aria-label") || "").slice(0, 60));
+      const urgent = /\b(urgent|immediately|within \d+ (minutes?|hours?)|last warning|act now)\b/i.test(sentence);
+      const threat = /\b(suspend(?:ed)?|locked|deactivated|unauthori[sz]ed activity|permanently disabled)\b/i.test(sentence);
+      const request = /\b(verify|confirm|enter|provide|submit|update|share)\b.{0,45}\b(password|credentials|otp|one.time (?:code|password)|account|card (?:number|details)|seed phrase|recovery phrase)\b/i.test(sentence);
+      const brands = ["paypal", "microsoft", "apple", "google", "amazon", "netflix", "instagram", "facebook", "github", "dropbox"];
+      const names = [document.title, ...labels].join(" ").toLowerCase().split(/[^a-z0-9]+/);
+      return { hasText: sentence.trim().length > 0, urgent, threat, request,
+        brands: brands.filter(b => names.includes(b)) };
+    }).catch(() => null) : null;
+    const observed = { observations, certificate };
     const passwordFields = opened
       ? await Promise.all(
           page.frames().map((f) =>
@@ -107,6 +128,7 @@ export async function checkLink(
       if ((await askProxy(proxyUrl, host)) === 403) blockedHosts.push(host);
     }
     return {
+      ...observed,
       opened,
       final: steps.at(-1) ?? start.href,
       steps,
