@@ -226,6 +226,15 @@ export async function investigate(db: DB, id: string, checkerUrl: string, keys: 
   await saveSource(db, id, { source: "page", status: "running", startedAt });
   await saveSource(db, id, { source: "redirects", status: "running", startedAt });
 
+  // A reputation lookup can expose the whole URL. Skip private, ambiguous
+  // and token-like links rather than silently looking up a different URL.
+  const target = new URL(inv.targetUrl);
+  const simplePublicLink = !target.username && !target.password && !target.search && !target.hash &&
+    !target.port && /^[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,63}$/.test(target.hostname) &&
+    !/\.(local|test|internal|invalid|localhost|example|lan|home|onion)$/.test(target.hostname) &&
+    /^\/(?:[a-zA-Z-]{1,24}\/){0,4}[a-zA-Z.-]{0,24}$/.test(target.pathname) &&
+    !/(?:token|password|callback|invite|reset|private|session|magic|oauth|verify|secret)/i.test(target.pathname);
+  let publicPage = false;
   const checkPage = async () => {
     let page: PageReport & Observed;
     try {
@@ -245,6 +254,7 @@ export async function investigate(db: DB, id: string, checkerUrl: string, keys: 
       await save({ source: "redirects", ...outcome });
       return runExtras();
     }
+    publicPage = page.opened && !page.certError && !page.blockedHosts.length && !page.download;
     signals.push(...scanPage(inv.targetUrl, page));
     const problem = pageProblem(page);
     const outcome = {
@@ -262,13 +272,18 @@ export async function investigate(db: DB, id: string, checkerUrl: string, keys: 
   // ponytail: only the link as given is looked up, not where redirects end; add the final URL
   // if redirect-hidden scams slip past the lists.
   const lookUp = async ([source, check]: (typeof REPUTATION)[number]) => {
+    if (keys[source] && (!simplePublicLink || !publicPage)) {
+      await save({ source, status: "unavailable", reason: "External lookup skipped for an unverified or potentially private URL." });
+      return;
+    }
     if (keys[source]) await saveSource(db, id, { source, status: "running", startedAt });
     const found = await check(inv.targetUrl, keys[source]); // never throws
     signals.push(...found.signals);
     await save(found.result);
   };
 
-  await Promise.all([checkPage(), ...REPUTATION.map(lookUp)]);
+  await checkPage();
+  await Promise.all(REPUTATION.map(lookUp));
 
   await finishScan(db, id, {
     signals,
